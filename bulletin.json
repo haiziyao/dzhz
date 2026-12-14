@@ -1,6 +1,16 @@
 {
-  "updatedAt": "2026-11-30T20:38:14+08:00",
+  "updatedAt": "2026-12-14T19:39:56+08:00",
   "bulletins": [
+    {
+      "id": "2026-12-14-d965",
+      "level": "warn",
+      "title": "一镜到底动画可以关闭",
+      "body": "App原生支持安卓金标联盟“一镜到底”，但由于精力有限尚未适配完整；若出现异常，您可选择在设置关闭之。",
+      "minVersion": "6.5.0",
+      "mustAck": false,
+      "block": false,
+      "discussionUrl": "https://github.com/xjtu-dzhz/dzhz/discussions/965"
+    },
     {
       "id": "2026-11-30-d701",
       "level": "info",
