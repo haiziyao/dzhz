@@ -1,0 +1,41 @@
+name: iosApp
+options:
+  bundleIdPrefix: com.xjtu
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    # 静态 framework 由 Gradle 产出，embedAndSign 脚本把它放进 FRAMEWORK_SEARCH_PATHS 指向的目录
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: iosApp
+        excludes:
+          - Info.plist
+    info:
+      path: iosApp/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xjtu.toolbox
+        PRODUCT_NAME: 岱宗盒子
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        FRAMEWORK_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(SRCROOT)/../ios/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-framework"
+          - "ToolboxKit"
+        # Kotlin/Native 静态库里带 Compose 等依赖，链接时需要这几个系统库
+        # （若链接报缺符号，在这里补）
+    preBuildScripts:
+      - name: Build ToolboxKit (Gradle)
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.." && ./gradlew :ios:embedAndSignAppleFrameworkForXcode
