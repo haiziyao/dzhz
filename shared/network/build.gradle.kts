@@ -25,5 +25,9 @@ kotlin {
         wasmJsMain.dependencies {
             implementation(libs.ktor.client.js)
         }
+        // 关掉 iOS 开关（toolbox.ios=false）时没有 iosMain 源集，不能用类型安全访问器
+        findByName("iosMain")?.dependencies {
+            implementation(libs.ktor.client.darwin)
+        }
     }
 }
