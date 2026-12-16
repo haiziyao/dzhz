@@ -13,7 +13,7 @@ import com.xjtu.toolbox.platform.keyValueStore
  * 连没连上 `:server`（地址 + 令牌），以及 `:server` 那边有没有校园会话。
  * 学校的统一认证、短信二验、站点会话全在 `:server` 进程里（与 `:web` 同一条分工）。
  */
-class IosAuth(internal val session: IosServeSession = IosServeSession()) {
+class IosAuth internal constructor(internal val session: IosServeSession = IosServeSession()) {
 
     /** `:server` 那边有校园会话。 */
     var loggedIn by mutableStateOf(false)

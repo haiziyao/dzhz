@@ -24,7 +24,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xjtu.toolbox
-        PRODUCT_NAME: 岱宗盒子
+        # 产品名决定可执行文件、.app 目录与 Swift 模块名，保持 ASCII；桌面上显示的「岱宗盒子」来自 Info.plist 的 CFBundleDisplayName
+        PRODUCT_NAME: DaizongBox
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         FRAMEWORK_SEARCH_PATHS:
@@ -40,4 +41,6 @@ targets:
       - name: Build ToolboxKit (Gradle)
         basedOnDependencyAnalysis: false
         script: |
+          # 从 Xcode 图形界面启动时没有 shell 的环境变量，JAVA_HOME 为空就找系统里的 JDK 21
+          if [ -z "$JAVA_HOME" ]; then export JAVA_HOME="$(/usr/libexec/java_home -v 21 2>/dev/null)"; fi
           cd "$SRCROOT/.." && ./gradlew :ios:embedAndSignAppleFrameworkForXcode

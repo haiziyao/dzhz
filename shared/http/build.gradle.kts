@@ -37,10 +37,13 @@ kotlin {
             api(libs.okhttp)
             api(libs.jsoup)
         }
-        // -Ptoolbox.ios=false 时 iosMain 不存在，所以不用类型安全访问器。
-        findByName("iosMain")?.dependencies {
-            // jsoup 在 iOS 上的替身。用 api：typealias 展开后 Ksoup 的类型会出现在使用方的签名里。
-            api(libs.ksoup)
+        // -Ptoolbox.ios=false 时 iosMain 不存在，所以不用类型安全访问器；
+        // iosMain 由默认层级模板稍后才建，此刻 findByName 拿到的是 null，所以按名字惰性匹配。
+        matching { it.name == "iosMain" }.configureEach {
+            dependencies {
+                // jsoup 在 iOS 上的替身。用 api：typealias 展开后 Ksoup 的类型会出现在使用方的签名里。
+                api(libs.ksoup)
+            }
         }
         jvmTest.dependencies {
             // 迷你 OkHttp 对照测试要起假服务器。

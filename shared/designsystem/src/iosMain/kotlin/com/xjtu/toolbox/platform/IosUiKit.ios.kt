@@ -9,6 +9,8 @@ import platform.Foundation.NSData
 import platform.Foundation.create
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
+// UIKit 分类（category）上的属性在 Kotlin 里是扩展属性，要单独导入
+import platform.UIKit.popoverPresentationController
 import platform.posix.memcpy
 
 /**

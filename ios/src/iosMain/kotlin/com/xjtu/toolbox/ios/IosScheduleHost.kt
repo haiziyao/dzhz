@@ -118,7 +118,7 @@ private class IosScheduleSession(private val jwxtSource: IosScheduleSource) : Sc
     )
 }
 
-/** 教务取数：只走 serve 契约（`/api/jwxt/*`），逐条照 `:web` 的 `WebScheduleSource` 的 serve 分支。 */
+/** 教务取数：只走 serve 契约（`/api/jwxt/…`），逐条照 `:web` 的 `WebScheduleSource` 的 serve 分支。 */
 private class IosScheduleSource(
     private val client: HttpClient,
     private val base: String,

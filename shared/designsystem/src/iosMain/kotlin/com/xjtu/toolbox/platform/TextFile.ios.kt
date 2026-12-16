@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
 package com.xjtu.toolbox.platform
 
 import androidx.compose.runtime.Composable
+import kotlinx.cinterop.ExperimentalForeignApi
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import platform.Foundation.NSString
