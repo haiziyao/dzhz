@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,40 +41,44 @@ internal fun IosProfileScreen(
     bottomPadding: Dp,
     onNavigate: (AppRoute) -> Unit,
     onLogout: () -> Unit,
+    onLogin: () -> Unit,
 ) {
+    val loggedIn = auth.loggedIn
     val accountId = auth.activeAccountId.orEmpty()
     val accountCount = auth.accounts.accountList().size
     var confirmingLogout by remember { mutableStateOf(false) }
 
     AccountProfileContent(
-        name = accountId,
+        name = if (loggedIn) accountId else "未登录",
         accountId = accountId,
         subtitle = AccountContext.activeAccountType.displayName,
         accountCount = accountCount,
         bottomPadding = bottomPadding,
         onNavigate = onNavigate,
     ) {
-        // 退出登录单独一张：危险操作不和日常入口挤在一组里
+        // 登录 / 退出登录单独一张：没登录时这一格是登录入口（主界面不拦，登录页只从这里进）；
+        // 登录后是退出登录，危险操作不和日常入口挤在一组里
         ProfileMenuGroup {
             Box(
                 Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = CouiPreferenceSpec.rowMinHeight)
-                    .profilePressOverlay { confirmingLogout = true },
+                    .profilePressOverlay { if (loggedIn) confirmingLogout = true else onLogin() },
                 contentAlignment = Alignment.Center,
             ) {
+                val tint = if (loggedIn) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        Icons.AutoMirrored.Filled.Logout, null,
+                        if (loggedIn) Icons.AutoMirrored.Filled.Logout else Icons.AutoMirrored.Filled.Login, null,
                         Modifier.size(CouiPreferenceSpec.iconSize),
-                        tint = MiuixTheme.colorScheme.error,
+                        tint = tint,
                     )
                     Spacer(Modifier.width(CouiPreferenceSpec.iconSpacing))
                     Text(
-                        "退出登录",
+                        if (loggedIn) "退出登录" else "连接服务器并登录",
                         fontSize = CouiPreferenceSpec.titleSize,
                         fontWeight = FontWeight.Medium,
-                        color = MiuixTheme.colorScheme.error,
+                        color = tint,
                     )
                 }
             }

@@ -40,7 +40,7 @@ import kotlinx.serialization.json.JsonObject
  */
 internal class IosScheduleHost(
     private val client: HttpClient = iosServeClient,
-    private val base: String = IosServeConfig.baseUrl,
+    private val base: String = IosServeConfig.apiBase,
 ) : ScheduleHost {
 
     override val honored: Set<ScheduleCapability> = setOf(

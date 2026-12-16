@@ -52,12 +52,20 @@ internal object IosServeConfig {
 
     val configured: Boolean get() = baseUrl.isNotBlank() && token != null
 
+    /**
+     * 拼接口地址用的基址。主界面不拦登录，没填服务器也能进各屏；空基址会拼出没有主机的 `/api/...`，
+     * Ktor 抛的是地址解析异常而不是网络错误，页面未必接得住（K/N 上没接住的协程异常直接闪退）。
+     * 所以没填时换成本机一个必然「连接被拒」的端口，走与服务器宕机相同的网络错误分支。
+     */
+    val apiBase: String get() = baseUrl.ifBlank { UNCONFIGURED_BASE }
+
     fun normalizeBaseUrl(raw: String): String {
         val trimmed = raw.trim().trimEnd('/')
         if (trimmed.isEmpty()) return ""
         return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "http://$trimmed"
     }
 
+    private const val UNCONFIGURED_BASE = "http://127.0.0.1:9"
     private const val STORE_NAME = "ios_serve"
     private const val KEY_BASE_URL = "base_url"
     private const val KEY_TOKEN = "token"
@@ -91,7 +99,7 @@ internal fun isSessionGuardedPath(path: String): Boolean =
 /** 对 `:server` 的会话（`docs/api-contract.md`「会话」）。逐条照 `WebServeSession`。 */
 internal class IosServeSession(private val client: HttpClient = iosServeClient) {
 
-    private val base: String get() = IosServeConfig.baseUrl
+    private val base: String get() = IosServeConfig.apiBase
 
     /** `GET /api/session`：服务端进程里有没有校园会话。令牌不对时这里失败（被闸门 401）。 */
     suspend fun sessionState(): Result<Boolean> =

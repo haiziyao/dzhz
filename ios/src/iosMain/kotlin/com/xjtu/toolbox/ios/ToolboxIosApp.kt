@@ -29,6 +29,7 @@ import com.xjtu.toolbox.auth.LocalAuthExpiry
 import com.xjtu.toolbox.legal.EulaScreen
 import com.xjtu.toolbox.nav.AppRoute
 import com.xjtu.toolbox.platform.BriefMessages
+import com.xjtu.toolbox.platform.showBriefMessage
 import com.xjtu.toolbox.settings.SettingsScreen
 import com.xjtu.toolbox.shell.AppShell
 import com.xjtu.toolbox.shell.ShellNavState
@@ -39,7 +40,6 @@ import com.xjtu.toolbox.ui.calculateIsWideLayout
 import com.xjtu.toolbox.ui.glass.glassNavStyle
 import com.xjtu.toolbox.ui.theme.XJTUToolBoxTheme
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 
@@ -91,14 +91,21 @@ private fun IosRoot(auth: IosAuth) {
         }
         var eulaAccepted by remember { mutableStateOf(iosSettings.eulaAccepted) }
         val guestRoute = remember { mutableStateOf<AppRoute?>(null) }
+        // 不拦主界面：没登录、连不上服务器也照样进首页（首页只读本机缓存），登录页从「我的」打开
+        var loginOpen by remember { mutableStateOf(false) }
+        // 登录成功就收起登录页
+        LaunchedEffect(auth.loggedIn) { if (auth.loggedIn) loginOpen = false }
 
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 // 冷启动：填过服务器就问一次它有没有会话
                 LaunchedEffect(auth) { auth.restore() }
-                // 业务接口回 401：服务端的会话没了，回登录页
+                // 业务接口回 401：服务端的会话没了。不再整屏踢回登录页，只提示一次，登录入口在「我的」
                 DisposableEffect(auth) {
-                    IosAuthEvents.onUnauthorized = { auth.onUnauthorized() }
+                    IosAuthEvents.onUnauthorized = {
+                        if (auth.loggedIn) showBriefMessage("登录已失效，到「我的」里重新登录")
+                        auth.onUnauthorized()
+                    }
                     onDispose { IosAuthEvents.onUnauthorized = null }
                 }
 
@@ -107,16 +114,18 @@ private fun IosRoot(auth: IosAuth) {
                         iosSettings.eulaAccepted = true
                         eulaAccepted = true
                     })
-                    auth.checking -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                    !auth.loggedIn -> IosGuestContent(auth, guestRoute) { appearanceTick++ }
+                    loginOpen && !auth.loggedIn -> IosGuestContent(
+                        auth, guestRoute,
+                        onAppearanceChanged = { appearanceTick++ },
+                        onClose = { loginOpen = false },
+                    )
                     else -> AccountPageScope(accountId, false) {
                         IosMainShell(
                             auth, appearanceTick, navBarStyle, target, backTarget,
                             onAppearanceChanged = { appearanceTick++ },
                             navigate = ::navigate,
                             setTarget = { target = it },
+                            onOpenLogin = { loginOpen = true },
                         )
                     }
                 }
@@ -136,6 +145,7 @@ private fun IosMainShell(
     onAppearanceChanged: () -> Unit,
     navigate: (IosTarget, IosTarget) -> Unit,
     setTarget: (IosTarget) -> Unit,
+    onOpenLogin: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val authExpiry = rememberIosAuthExpiry(auth)
@@ -181,6 +191,7 @@ private fun IosMainShell(
                         bottomPadding = insets.bottomBarReserve,
                         onNavigate = { navigate(IosTarget.App(it), IosTarget.Profile) },
                         onLogout = { scope.launch { auth.logout() } },
+                        onLogin = onOpenLogin,
                     )
                     null -> Unit
                 }
@@ -201,12 +212,13 @@ private fun rememberIosAuthExpiry(auth: IosAuth): AuthExpiryHandler = remember(a
     }
 }
 
-/** 未登录：连接服务器并登录，以及从登录页能进的设置与账号管理。 */
+/** 登录页（从「我的」打开）：连接服务器并登录，以及从登录页能进的设置与账号管理。 */
 @Composable
 private fun IosGuestContent(
     auth: IosAuth,
     route: androidx.compose.runtime.MutableState<AppRoute?>,
     onAppearanceChanged: () -> Unit,
+    onClose: () -> Unit,
 ) {
     var guestSettingsFromAccounts by remember { mutableStateOf(false) }
     var guestRoute by route
@@ -226,6 +238,7 @@ private fun IosGuestContent(
         )
         else -> IosServeLoginScreen(
             auth = auth,
+            onBack = onClose,
             onOpenSettings = { guestSettingsFromAccounts = false; guestRoute = AppRoute.Settings },
             onOpenAccounts = { guestRoute = AppRoute.Accounts },
         )

@@ -43,6 +43,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun IosServeLoginScreen(
     auth: IosAuth,
+    onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAccounts: () -> Unit,
 ) {
@@ -119,6 +120,7 @@ internal fun IosServeLoginScreen(
         Row {
             Text("岱宗盒子", color = colors.onSurface, fontSize = 20.sp, modifier = Modifier.weight(1f))
             if (!busy) {
+                TextLink(text = "返回", onClick = onBack)
                 TextLink(text = "设置", onClick = onOpenSettings)
                 TextLink(text = "账号管理", onClick = onOpenAccounts)
             }

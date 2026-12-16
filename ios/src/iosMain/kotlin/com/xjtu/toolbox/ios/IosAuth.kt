@@ -76,7 +76,7 @@ internal class IosAuth(internal val session: IosServeSession = IosServeSession()
 
     private fun newAccounts() = IosAccounts(
         auth = this,
-        api = CampusAccountsApi(iosServeClient, IosServeConfig.baseUrl, IOS_API_MODE),
+        api = CampusAccountsApi(iosServeClient, IosServeConfig.apiBase, IOS_API_MODE),
     )
 }
 

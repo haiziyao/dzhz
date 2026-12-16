@@ -29,7 +29,7 @@ internal fun IosPage(
     onNavigate: (IosTarget) -> Unit,
 ) {
     val backHome = { onNavigate(IosTarget.App(AppRoute.Main)) }
-    val base = IosServeConfig.baseUrl
+    val base = IosServeConfig.apiBase
     when (route) {
         AppRoute.Main -> IosHomeScreen(onNavigate)
 
