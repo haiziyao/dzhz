@@ -1,0 +1,127 @@
+name: iOS Build
+
+# 在 macOS runner 上把 iOS 端编出来：Kotlin 编出 ToolboxKit 静态 framework，XcodeGen 生成工程，xcodebuild 链接成 App。
+# 产物两份：
+#   dzhz-ios-simulator —— 模拟器包（Debug，arm64），有 Mac 的人解压后拖进 Simulator 就能跑；
+#   dzhz-ios-ipa       —— 真机 ipa（Release，arm64，临时签名 ad-hoc，不需要 Apple Developer 账号），
+#                         装不进真 iPhone，但能装进 iDroid 这类不验签的环境试用。
+# PR 上只在共享层、iOS 壳或构建配置变动时跑；仓库公开，macOS runner 免费。
+
+on:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'iosApp/**'
+      - 'core/**'
+      - 'shared/**'
+      - 'feature/**'
+      - 'build-logic/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # macos-latest 是 Apple Silicon（arm64）
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Kotlin/Native 工具链与依赖缓存（~/.konan），按 Kotlin 版本分
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: 环境
+        run: |
+          xcodebuild -version
+          sw_vers
+          brew install xcodegen
+
+      # 先单独编 klib：缺 actual、iOS API 调错这类错误在这里报，比从 Xcode 脚本里报好读
+      - name: Kotlin 编译（iosArm64 / iosSimulatorArm64）
+        run: ./gradlew :ios:compileKotlinIosArm64 :ios:compileKotlinIosSimulatorArm64 --continue --stacktrace
+
+      - name: 生成 Xcode 工程
+        working-directory: iosApp
+        run: xcodegen
+
+      # Kotlin 只出 arm64 的模拟器 framework，所以 ARCHS 锁 arm64（generic 目标默认还会编 x86_64）
+      - name: 模拟器包（Debug）
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/xcode-simulator.log
+
+      - name: 真机包（Release）
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/xcode-device.log
+
+      # 不用证书的临时签名（ad-hoc），再按 ipa 的结构（Payload/<名字>.app）打包
+      - name: 打包
+        run: |
+          set -eux
+          mkdir -p build/out
+
+          sim=$(ls -d build/xcode/Build/Products/Debug-iphonesimulator/*.app)
+          ditto -c -k --keepParent "$sim" build/out/dzhz-ios-simulator.zip
+
+          app=$(ls -d build/xcode/Build/Products/Release-iphoneos/*.app)
+          codesign --force --sign - --timestamp=none "$app"
+          lipo -archs "$app/$(plutil -extract CFBundleExecutable raw "$app/Info.plist")"
+          plutil -p "$app/Info.plist"
+          mkdir -p build/ipa/Payload
+          cp -R "$app" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../out/dzhz-ios.ipa Payload)
+          ls -lh build/out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dzhz-ios-ipa
+          path: build/out/dzhz-ios.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dzhz-ios-simulator
+          path: build/out/dzhz-ios-simulator.zip
+          if-no-files-found: error
+
+      - name: 失败时保留日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-failure-logs
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            build/xcode-*.log
+            ios/build/reports/**

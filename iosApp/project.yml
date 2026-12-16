@@ -13,6 +13,8 @@ targets:
   iosApp:
     type: application
     platform: iOS
+    # 生成同名 scheme：xcodebuild -scheme iosApp（CI）要用
+    scheme: {}
     sources:
       - path: iosApp
         excludes:
