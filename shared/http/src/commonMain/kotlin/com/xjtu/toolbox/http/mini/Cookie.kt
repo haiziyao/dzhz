@@ -225,6 +225,48 @@ class Cookie internal constructor(
       val cookieValue = setCookie.trimSubstring(pairEqualsSign + 1, cookiePairEnd)
       if (cookieValue.indexOfControlOrNonAscii() != -1) return null
 
+      val attributes = parseAttributes(setCookie, cookiePairEnd + 1)
+
+      // Domain 必须匹配请求主机；没有 Domain 则是 host-only
+      val urlHost = url.host
+      val domain = attributes.domain ?: urlHost
+      if (attributes.domain != null && !domainMatch(urlHost, domain)) return null
+      // 简化的公共后缀校验：比请求主机短的 Domain 至少要有一个点（拒绝 com、cn 这类顶级域）
+      if (urlHost.length != domain.length && '.' !in domain) return null
+
+      val path = attributes.path?.takeIf { it.startsWith("/") } ?: defaultPath(url)
+
+      return Cookie(
+        cookieName, cookieValue, attributes.resolveExpiresAt(currentTimeMillis), domain, path,
+        attributes.secureOnly, attributes.httpOnly, attributes.persistent, attributes.hostOnly, attributes.sameSite,
+      )
+    }
+
+    /** name=value 之后的 `; 属性[=值]` 逐个读进 [CookieAttributes]。 */
+    private fun parseAttributes(setCookie: String, start: Int): CookieAttributes {
+      val attributes = CookieAttributes()
+      var pos = start
+      val limit = setCookie.length
+      while (pos < limit) {
+        val attributePairEnd = setCookie.delimiterOffset(';', pos, limit)
+        val attributeEqualsSign = setCookie.delimiterOffset('=', pos, attributePairEnd)
+        val attributeName = setCookie.trimSubstring(pos, attributeEqualsSign)
+        val attributeValue = if (attributeEqualsSign < attributePairEnd) setCookie.trimSubstring(attributeEqualsSign + 1, attributePairEnd) else ""
+        attributes.accept(attributeName, attributeValue)
+        pos = attributePairEnd + 1
+      }
+      return attributes
+    }
+
+    /** 没写 Path（或不以 / 开头）时取请求路径去掉最后一段。 */
+    private fun defaultPath(url: HttpUrl): String {
+      val encodedPath = url.encodedPath
+      val lastSlash = encodedPath.lastIndexOf('/')
+      return if (lastSlash != 0) encodedPath.substring(0, lastSlash) else "/"
+    }
+
+    /** Set-Cookie 的各属性；非法的 Expires / Max-Age / Domain 直接忽略该属性。 */
+    private class CookieAttributes {
       var expiresAt = MAX_DATE
       var deltaSeconds = -1L
       var domain: String? = null
@@ -235,72 +277,55 @@ class Cookie internal constructor(
       var persistent = false
       var sameSite: String? = null
 
-      var pos = cookiePairEnd + 1
-      val limit = setCookie.length
-      while (pos < limit) {
-        val attributePairEnd = setCookie.delimiterOffset(';', pos, limit)
-        val attributeEqualsSign = setCookie.delimiterOffset('=', pos, attributePairEnd)
-        val attributeName = setCookie.trimSubstring(pos, attributeEqualsSign)
-        val attributeValue = if (attributeEqualsSign < attributePairEnd) setCookie.trimSubstring(attributeEqualsSign + 1, attributePairEnd) else ""
+      fun accept(name: String, value: String) {
         when {
-          attributeName.equals("expires", ignoreCase = true) -> {
-            try {
-              expiresAt = parseExpires(attributeValue, 0, attributeValue.length)
-              persistent = true
-            } catch (_: IllegalArgumentException) {
-              // 非法日期，忽略该属性
-            }
-          }
-          attributeName.equals("max-age", ignoreCase = true) -> {
-            try {
-              deltaSeconds = parseMaxAge(attributeValue)
-              persistent = true
-            } catch (_: NumberFormatException) {
-              // 非法 max-age，忽略
-            }
-          }
-          attributeName.equals("domain", ignoreCase = true) -> {
-            try {
-              domain = parseDomain(attributeValue)
-              hostOnly = false
-            } catch (_: IllegalArgumentException) {
-              // 忽略
-            }
-          }
-          attributeName.equals("path", ignoreCase = true) -> path = attributeValue
-          attributeName.equals("secure", ignoreCase = true) -> secureOnly = true
-          attributeName.equals("httponly", ignoreCase = true) -> httpOnly = true
-          attributeName.equals("samesite", ignoreCase = true) -> sameSite = attributeValue
+          name.equals("expires", ignoreCase = true) -> acceptExpires(value)
+          name.equals("max-age", ignoreCase = true) -> acceptMaxAge(value)
+          name.equals("domain", ignoreCase = true) -> acceptDomain(value)
+          name.equals("path", ignoreCase = true) -> path = value
+          name.equals("secure", ignoreCase = true) -> secureOnly = true
+          name.equals("httponly", ignoreCase = true) -> httpOnly = true
+          name.equals("samesite", ignoreCase = true) -> sameSite = value
         }
-        pos = attributePairEnd + 1
       }
 
-      // Max-Age 优先于 Expires，不论两者出现顺序
-      if (deltaSeconds == Long.MIN_VALUE) {
-        expiresAt = Long.MIN_VALUE
-      } else if (deltaSeconds != -1L) {
-        val deltaMilliseconds = if (deltaSeconds <= Long.MAX_VALUE / 1000) deltaSeconds * 1000 else Long.MAX_VALUE
-        expiresAt = currentTimeMillis + deltaMilliseconds
-        if (expiresAt < currentTimeMillis || expiresAt > MAX_DATE) expiresAt = MAX_DATE
+      private fun acceptExpires(value: String) {
+        try {
+          expiresAt = parseExpires(value, 0, value.length)
+          persistent = true
+        } catch (_: IllegalArgumentException) {
+          // 非法日期，忽略该属性
+        }
       }
 
-      // Domain 必须匹配请求主机；没有 Domain 则是 host-only
-      val urlHost = url.host
-      if (domain == null) {
-        domain = urlHost
-      } else if (!domainMatch(urlHost, domain)) {
-        return null
-      }
-      // 简化的公共后缀校验：比请求主机短的 Domain 至少要有一个点（拒绝 com、cn 这类顶级域）
-      if (urlHost.length != domain.length && '.' !in domain) return null
-
-      if (path == null || !path.startsWith("/")) {
-        val encodedPath = url.encodedPath
-        val lastSlash = encodedPath.lastIndexOf('/')
-        path = if (lastSlash != 0) encodedPath.substring(0, lastSlash) else "/"
+      private fun acceptMaxAge(value: String) {
+        try {
+          deltaSeconds = parseMaxAge(value)
+          persistent = true
+        } catch (_: NumberFormatException) {
+          // 非法 max-age，忽略
+        }
       }
 
-      return Cookie(cookieName, cookieValue, expiresAt, domain, path, secureOnly, httpOnly, persistent, hostOnly, sameSite)
+      private fun acceptDomain(value: String) {
+        try {
+          domain = parseDomain(value)
+          hostOnly = false
+        } catch (_: IllegalArgumentException) {
+          // 忽略
+        }
+      }
+
+      /** Max-Age 优先于 Expires，不论两者出现顺序。 */
+      fun resolveExpiresAt(currentTimeMillis: Long): Long = when (deltaSeconds) {
+        Long.MIN_VALUE -> Long.MIN_VALUE
+        -1L -> expiresAt
+        else -> {
+          val deltaMilliseconds = if (deltaSeconds <= Long.MAX_VALUE / 1000) deltaSeconds * 1000 else Long.MAX_VALUE
+          val at = currentTimeMillis + deltaMilliseconds
+          if (at < currentTimeMillis || at > MAX_DATE) MAX_DATE else at
+        }
+      }
     }
 
     fun parseAll(url: HttpUrl, headers: Headers): List<Cookie> {
@@ -383,7 +408,8 @@ class Cookie internal constructor(
       val y = if (month <= 2) year - 1 else year
       val era = (if (y >= 0) y else y - 399) / 400
       val yoe = y - era * 400
-      val doy = (153 * (month + (if (month > 2) -3 else 9)) + 2) / 5 + day - 1
+      val shiftedMonth = if (month > 2) month - 3 else month + 9
+      val doy = (153 * shiftedMonth + 2) / 5 + day - 1
       val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
       return era * 146097L + doe - 719468L
     }
@@ -404,7 +430,8 @@ class Cookie internal constructor(
       val mp = (5 * doy + 2) / 153
       val d = (doy - (153 * mp + 2) / 5 + 1).toInt()
       val m = (if (mp < 10) mp + 3 else mp - 9).toInt()
-      val y = (yoe + era * 400 + (if (m <= 2) 1 else 0)).toInt()
+      val januaryOrFebruary = if (m <= 2) 1 else 0
+      val y = (yoe + era * 400 + januaryOrFebruary).toInt()
       val dow = ((days % 7 + 11) % 7).toInt() // 1970-01-01 是周四
       val dayNames = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
       val monthNames = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")

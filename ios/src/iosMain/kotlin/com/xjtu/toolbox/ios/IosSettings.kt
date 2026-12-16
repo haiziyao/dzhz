@@ -15,8 +15,7 @@ internal val iosSettings: SettingsStore by lazy {
     SettingsStore(keyValueStore(SettingsStore.APP_SETTINGS_FILE))
 }
 
-/** 版本号：骨架阶段先写死，之后接 Info.plist 的 CFBundleShortVersionString。 */
-// TODO: 从 NSBundle.mainBundle.infoDictionary 读
+/** 版本号：骨架阶段先写死，之后从 NSBundle.mainBundle.infoDictionary 读 Info.plist 的 CFBundleShortVersionString。 */
 internal const val IOS_VERSION_TEXT = "iOS 骨架版"
 
 /**

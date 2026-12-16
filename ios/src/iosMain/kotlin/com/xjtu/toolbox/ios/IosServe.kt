@@ -36,7 +36,7 @@ internal val IOS_API_MODE = ApiMode.SERVE
 
 /**
  * 服务器地址与访问令牌（`:server` 启动横幅里打印的那一行）。
- * TODO: 令牌现在落在普通键值存储里，骨架之后改进钥匙串。
+ * 令牌目前存在普通键值存储里，骨架之后改存钥匙串。
  */
 internal object IosServeConfig {
     private val store by lazy { keyValueStore(STORE_NAME) }

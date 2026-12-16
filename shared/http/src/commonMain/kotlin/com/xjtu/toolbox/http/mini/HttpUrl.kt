@@ -415,79 +415,14 @@ class HttpUrl internal constructor(
       var pos = input.indexOfFirstNonAsciiWhitespace()
       val limit = input.indexOfLastNonAsciiWhitespace(pos)
 
-      // scheme
-      val schemeDelimiterOffset = schemeDelimiterOffset(input, pos, limit)
-      if (schemeDelimiterOffset != -1) {
-        when {
-          input.startsWith("https:", pos, ignoreCase = true) -> {
-            this.scheme = "https"
-            pos += "https:".length
-          }
-          input.startsWith("http:", pos, ignoreCase = true) -> {
-            this.scheme = "http"
-            pos += "http:".length
-          }
-          else -> throw IllegalArgumentException("Expected URL scheme 'http' or 'https' but was '${input.substring(0, schemeDelimiterOffset)}'")
-        }
-      } else if (base != null) {
-        this.scheme = base.scheme
-      } else {
-        throw IllegalArgumentException("Expected URL scheme 'http' or 'https' but no scheme was found for ${input.take(6)}")
-      }
+      pos = parseScheme(base, input, pos, limit)
 
       // authority
-      var hasUsername = false
-      var hasPassword = false
       val slashCount = slashCount(input, pos, limit)
       if (slashCount >= 2 || base == null || base.scheme != this.scheme) {
-        pos += slashCount
-        authority@ while (true) {
-          val componentDelimiterOffset = input.delimiterOffset("@/\\?#", pos, limit)
-          val c = if (componentDelimiterOffset != limit) input[componentDelimiterOffset] else (-1).toChar()
-          when (c) {
-            '@' -> {
-              if (!hasPassword) {
-                val passwordColonOffset = input.delimiterOffset(':', pos, componentDelimiterOffset)
-                val canonicalUsername = input.canonicalize(pos, passwordColonOffset, USERNAME_ENCODE_SET, alreadyEncoded = true)
-                this.encodedUsername = if (hasUsername) this.encodedUsername + "%40" + canonicalUsername else canonicalUsername
-                if (passwordColonOffset != componentDelimiterOffset) {
-                  hasPassword = true
-                  this.encodedPassword = input.canonicalize(passwordColonOffset + 1, componentDelimiterOffset, PASSWORD_ENCODE_SET, alreadyEncoded = true)
-                }
-                hasUsername = true
-              } else {
-                this.encodedPassword = this.encodedPassword + "%40" + input.canonicalize(pos, componentDelimiterOffset, PASSWORD_ENCODE_SET, alreadyEncoded = true)
-              }
-              pos = componentDelimiterOffset + 1
-            }
-            else -> {
-              // 主机（与可选端口）
-              val portColonOffset = portColonOffset(input, pos, componentDelimiterOffset)
-              if (portColonOffset + 1 < componentDelimiterOffset) {
-                this.host = input.percentDecode(pos, portColonOffset).toCanonicalHost()
-                this.port = parsePort(input, portColonOffset + 1, componentDelimiterOffset)
-                require(this.port != -1) { "Invalid URL port: \"${input.substring(portColonOffset + 1, componentDelimiterOffset)}\"" }
-              } else {
-                this.host = input.percentDecode(pos, portColonOffset).toCanonicalHost()
-                this.port = defaultPort(this.scheme!!)
-              }
-              require(this.host != null) { "Invalid URL host: \"${input.substring(pos, portColonOffset)}\"" }
-              pos = componentDelimiterOffset
-              break@authority
-            }
-          }
-        }
+        pos = parseAuthority(input, pos + slashCount, limit)
       } else {
-        // 相对引用：沿用 base 的用户信息、主机、端口、路径
-        this.encodedUsername = base.encodedUsername
-        this.encodedPassword = base.encodedPassword
-        this.host = base.host
-        this.port = base.port
-        this.encodedPathSegments.clear()
-        this.encodedPathSegments.addAll(base.encodedPathSegments)
-        if (pos == limit || input[pos] == '#') {
-          encodedQuery(base.encodedQuery)
-        }
+        inheritAuthority(base, input, pos, limit)
       }
 
       // path
@@ -495,7 +430,87 @@ class HttpUrl internal constructor(
       resolvePath(input, pos, pathDelimiterOffset)
       pos = pathDelimiterOffset
 
-      // query
+      parseQueryAndFragment(input, pos, limit)
+      return this
+    }
+
+    /** 读 `http:` / `https:`，返回其后的位置；没有协议时沿用 [base] 的。 */
+    private fun parseScheme(base: HttpUrl?, input: String, pos: Int, limit: Int): Int {
+      val schemeDelimiterOffset = schemeDelimiterOffset(input, pos, limit)
+      if (schemeDelimiterOffset == -1) {
+        requireNotNull(base) { "Expected URL scheme 'http' or 'https' but no scheme was found for ${input.take(6)}" }
+        this.scheme = base.scheme
+        return pos
+      }
+      return when {
+        input.startsWith("https:", pos, ignoreCase = true) -> {
+          this.scheme = "https"
+          pos + "https:".length
+        }
+        input.startsWith("http:", pos, ignoreCase = true) -> {
+          this.scheme = "http"
+          pos + "http:".length
+        }
+        else -> throw IllegalArgumentException("Expected URL scheme 'http' or 'https' but was '${input.substring(0, schemeDelimiterOffset)}'")
+      }
+    }
+
+    /** 读用户信息、主机与端口（`//` 之后到路径之前），返回其后的位置。 */
+    private fun parseAuthority(input: String, startPos: Int, limit: Int): Int {
+      var pos = startPos
+      var hasUsername = false
+      var hasPassword = false
+      while (true) {
+        val componentDelimiterOffset = input.delimiterOffset("@/\\?#", pos, limit)
+        if (componentDelimiterOffset == limit || input[componentDelimiterOffset] != '@') {
+          parseHostAndPort(input, pos, componentDelimiterOffset)
+          return componentDelimiterOffset
+        }
+        if (!hasPassword) {
+          val passwordColonOffset = input.delimiterOffset(':', pos, componentDelimiterOffset)
+          val canonicalUsername = input.canonicalize(pos, passwordColonOffset, USERNAME_ENCODE_SET, alreadyEncoded = true)
+          this.encodedUsername = if (hasUsername) this.encodedUsername + "%40" + canonicalUsername else canonicalUsername
+          if (passwordColonOffset != componentDelimiterOffset) {
+            hasPassword = true
+            this.encodedPassword = input.canonicalize(passwordColonOffset + 1, componentDelimiterOffset, PASSWORD_ENCODE_SET, alreadyEncoded = true)
+          }
+          hasUsername = true
+        } else {
+          this.encodedPassword = this.encodedPassword + "%40" + input.canonicalize(pos, componentDelimiterOffset, PASSWORD_ENCODE_SET, alreadyEncoded = true)
+        }
+        pos = componentDelimiterOffset + 1
+      }
+    }
+
+    /** 主机与可选端口：`[pos, end)`。 */
+    private fun parseHostAndPort(input: String, pos: Int, end: Int) {
+      val portColonOffset = portColonOffset(input, pos, end)
+      this.host = input.percentDecode(pos, portColonOffset).toCanonicalHost()
+      if (portColonOffset + 1 < end) {
+        this.port = parsePort(input, portColonOffset + 1, end)
+        require(this.port != -1) { "Invalid URL port: \"${input.substring(portColonOffset + 1, end)}\"" }
+      } else {
+        this.port = defaultPort(this.scheme!!)
+      }
+      require(this.host != null) { "Invalid URL host: \"${input.substring(pos, portColonOffset)}\"" }
+    }
+
+    /** 相对引用：沿用 base 的用户信息、主机、端口、路径（只剩片段时连查询也沿用）。 */
+    private fun inheritAuthority(base: HttpUrl, input: String, pos: Int, limit: Int) {
+      this.encodedUsername = base.encodedUsername
+      this.encodedPassword = base.encodedPassword
+      this.host = base.host
+      this.port = base.port
+      this.encodedPathSegments.clear()
+      this.encodedPathSegments.addAll(base.encodedPathSegments)
+      if (pos == limit || input[pos] == '#') {
+        encodedQuery(base.encodedQuery)
+      }
+    }
+
+    /** `?查询` 与 `#片段`。 */
+    private fun parseQueryAndFragment(input: String, startPos: Int, limit: Int) {
+      var pos = startPos
       if (pos < limit && input[pos] == '?') {
         val queryDelimiterOffset = input.delimiterOffset('#', pos, limit)
         this.encodedQueryNamesAndValues =
@@ -504,12 +519,9 @@ class HttpUrl internal constructor(
             .toQueryNamesAndValues()
         pos = queryDelimiterOffset
       }
-
-      // fragment
       if (pos < limit && input[pos] == '#') {
         this.encodedFragment = input.canonicalize(pos + 1, limit, FRAGMENT_ENCODE_SET, alreadyEncoded = true, unicodeAllowed = true)
       }
-      return this
     }
 
     private fun resolvePath(input: String, startPos: Int, limit: Int) {
@@ -703,34 +715,52 @@ internal fun String.canonicalize(
   val out = StringBuilder()
   var i = pos
   while (i < limit) {
-    val c = this[i]
-    var count = 1
-    var cp = c.code
-    if (c.isHighSurrogate() && i + 1 < limit && this[i + 1].isLowSurrogate()) {
-      count = 2
-      cp = 0x10000 + ((c.code - 0xD800) shl 10) + (this[i + 1].code - 0xDC00)
-    }
+    val count = if (this[i].isHighSurrogate() && i + 1 < limit && this[i + 1].isLowSurrogate()) 2 else 1
+    val cp = if (count == 2) codePointOfSurrogatePair(this[i], this[i + 1]) else this[i].code
     when {
-      alreadyEncoded && (cp == '\t'.code || cp == '\n'.code || cp == '\u000c'.code || cp == '\r'.code) -> {
-        // 已编码的输入里丢弃这些空白
-      }
+      // 已编码的输入里丢弃这些空白
+      alreadyEncoded && cp.isTabOrLineBreak() -> Unit
       cp == '+'.code && plusIsSpace -> out.append(if (alreadyEncoded) "+" else "%2B")
       cp == ' '.code && encodeSet == HttpUrl.FORM_ENCODE_SET -> out.append('+')
-      cp < 0x20 ||
-        cp == 0x7f ||
-        (cp >= 0x80 && !unicodeAllowed) ||
-        (cp < 0x80 && encodeSet.indexOf(cp.toChar()) >= 0) ||
-        (cp == '%'.code && (!alreadyEncoded || (strict && !isPercentEncoded(i, limit)))) -> {
-        for (b in substring(i, i + count).encodeToByteArray()) {
-          val v = b.toInt() and 0xff
-          out.append('%').append(HEX[v shr 4]).append(HEX[v and 0xf])
-        }
-      }
+      mustPercentEncode(cp, i, limit, encodeSet, alreadyEncoded, strict, unicodeAllowed) ->
+        out.appendPercentEncoded(substring(i, i + count))
       else -> out.appendRange(this, i, i + count)
     }
     i += count
   }
   return out.toString()
+}
+
+private fun codePointOfSurrogatePair(high: Char, low: Char): Int {
+  val highBits = high.code - 0xD800
+  val lowBits = low.code - 0xDC00
+  return 0x10000 + (highBits shl 10) + lowBits
+}
+
+private fun Int.isTabOrLineBreak(): Boolean =
+  this == '\t'.code || this == '\n'.code || this == '\u000c'.code || this == '\r'.code
+
+/** 控制字符、非 ASCII（不允许 Unicode 时）、编码集里的字符，以及不该原样保留的 '%' 都要编码。 */
+private fun String.mustPercentEncode(
+  cp: Int,
+  i: Int,
+  limit: Int,
+  encodeSet: String,
+  alreadyEncoded: Boolean,
+  strict: Boolean,
+  unicodeAllowed: Boolean,
+): Boolean = when {
+  cp < 0x20 || cp == 0x7f -> true
+  cp >= 0x80 -> !unicodeAllowed
+  cp == '%'.code -> '%' in encodeSet || !alreadyEncoded || strict && !isPercentEncoded(i, limit)
+  else -> encodeSet.indexOf(cp.toChar()) >= 0
+}
+
+private fun StringBuilder.appendPercentEncoded(text: String) {
+  for (b in text.encodeToByteArray()) {
+    val v = b.toInt() and 0xff
+    append('%').append(HEX[v shr 4]).append(HEX[v and 0xf])
+  }
 }
 
 internal fun String.percentDecode(pos: Int = 0, limit: Int = length, plusIsSpace: Boolean = false): String {

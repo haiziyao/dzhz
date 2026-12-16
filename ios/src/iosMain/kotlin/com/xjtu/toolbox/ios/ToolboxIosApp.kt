@@ -163,7 +163,7 @@ private fun IosMainShell(
     )
     val wideLayout = calculateIsWideLayout()
     // 刘海 / 灵动岛 / Home 指示条：交给 Compose 的 safeDrawing，底栏贴着底部安全区
-    // TODO: 编译后在真机上确认 bottomInset 与 contentWindowInsets 的取法（AppNavigation 在 Android 上怎么给的）
+    // 待在真机上确认 bottomInset 与 contentWindowInsets 的取法（对照 AppNavigation 在 Android 上怎么给的）
     val safeInsets = WindowInsets.safeDrawing
     val bottomInset = safeInsets.asPaddingValues().calculateBottomPadding()
     CompositionLocalProvider(

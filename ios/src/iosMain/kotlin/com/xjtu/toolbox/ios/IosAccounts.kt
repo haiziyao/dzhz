@@ -170,6 +170,7 @@ internal fun IosAccountsScreen(auth: IosAuth, onOpenSettings: (() -> Unit)?, onB
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(accounts, attempt) { if (auth.loggedIn) accounts.load() }
     val writable = auth.loggedIn && !accounts.readOnly && accounts.errorMessage == null
+    val retryNotice: () -> Unit = { attempt++ }
     AccountManagerScreen(
         accounts,
         auth.activeAccountId,
@@ -178,7 +179,7 @@ internal fun IosAccountsScreen(auth: IosAuth, onOpenSettings: (() -> Unit)?, onB
         onOpenSettings = onOpenSettings,
         accountsRevision = accounts.accountList(),
         notice = if (auth.loggedIn) accounts.notice() else "请先登录",
-        onRetryNotice = if (accounts.errorMessage != null) ({ attempt++ }) else null,
+        onRetryNotice = if (accounts.errorMessage != null) retryNotice else null,
         onBack = onBack,
     )
 }

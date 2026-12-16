@@ -181,8 +181,9 @@ class Headers private constructor(
       for (i in value.indices) {
         val c = value[i]
         require(c == '\t' || c in ' '..'~') {
-          "Unexpected char 0x${c.code.toString(16)} at $i in $name value" +
-            (if (name.equals("Authorization", true) || name.equals("Cookie", true)) "" else ": $value")
+          // 认证与 Cookie 头的值不进异常信息
+          val shown = if (name.equals("Authorization", true) || name.equals("Cookie", true)) "" else ": $value"
+          "Unexpected char 0x${c.code.toString(16)} at $i in $name value$shown"
         }
       }
     }
