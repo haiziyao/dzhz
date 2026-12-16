@@ -21,6 +21,8 @@ kotlin {
                 baseName = "ToolboxKit"
                 // 静态库：Xcode 侧不用嵌入 / 签名动态 framework
                 isStatic = true
+                // 不设会在链接时警告「Cannot infer a bundle ID」
+                binaryOption("bundleId", "com.xjtu.toolbox.kit")
             }
         }
     }

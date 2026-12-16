@@ -19,10 +19,10 @@ targets:
       - path: iosApp
         excludes:
           - Info.plist
-    info:
-      path: iosApp/Info.plist
     settings:
       base:
+        # 直接用入库的 Info.plist；不要写 XcodeGen 的 `info:`，它每次生成都会按默认值重写这个文件，手写的键会丢
+        INFOPLIST_FILE: iosApp/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.xjtu.toolbox
         # 产品名决定可执行文件、.app 目录与 Swift 模块名，保持 ASCII；桌面上显示的「岱宗盒子」来自 Info.plist 的 CFBundleDisplayName
         PRODUCT_NAME: DaizongBox

@@ -52,6 +52,16 @@ jobs:
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
 
+      # macos-latest 只有 7 GB 内存：Kotlin/Native 链接在 Gradle 守护进程里跑，堆之外还吃 LLVM 的原生内存，
+      # 所以限制并行编译数、给元空间封顶。写在用户级配置里，Xcode 预构建脚本里调的 gradlew 也用同一份、复用同一个守护进程
+      - name: Gradle 内存设置
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8
+          org.gradle.workers.max=2
+          EOF
+
       - name: 环境
         run: |
           xcodebuild -version
@@ -92,9 +102,16 @@ jobs:
           mkdir -p build/out
 
           sim=$(ls -d build/xcode/Build/Products/Debug-iphonesimulator/*.app)
+          # Compose 资源由 embedAndSign 同步进 .app，漏了不会报错、只会运行时缺图，所以在这里核对
+          test -d "$sim/compose-resources"
           ditto -c -k --keepParent "$sim" build/out/dzhz-ios-simulator.zip
 
           app=$(ls -d build/xcode/Build/Products/Release-iphoneos/*.app)
+          test -d "$app/compose-resources"
+          # Info.plist 里手写的键要原样进包（ATS 放行局域网、Compose 要求的高刷新率开关、显示名）
+          plutil -extract NSAppTransportSecurity.NSAllowsLocalNetworking raw "$app/Info.plist"
+          plutil -extract CADisableMinimumFrameDurationOnPhone raw "$app/Info.plist"
+          [ "$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")" = "岱宗盒子" ]
           codesign --force --sign - --timestamp=none "$app"
           lipo -archs "$app/$(plutil -extract CFBundleExecutable raw "$app/Info.plist")"
           plutil -p "$app/Info.plist"
