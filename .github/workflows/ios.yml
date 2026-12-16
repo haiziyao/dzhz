@@ -3,7 +3,7 @@ name: iOS Build
 # 在 macOS runner 上把 iOS 端编出来：Kotlin 编出 ToolboxKit 静态 framework，XcodeGen 生成工程，xcodebuild 链接成 App。
 # 产物两份：
 #   dzhz-ios-simulator —— 模拟器包（Debug，arm64），有 Mac 的人解压后拖进 Simulator 就能跑；
-#   dzhz-ios-ipa       —— 真机 ipa（Release，arm64，临时签名 ad-hoc，不需要 Apple Developer 账号），
+#   dzhz-ios-ipa       —— 真机 ipa（Debug，arm64，临时签名 ad-hoc，不需要 Apple Developer 账号），
 #                         装不进真 iPhone，但能装进 iDroid 这类不验签的环境试用。
 # PR 上只在共享层、iOS 壳或构建配置变动时跑；仓库公开，macOS runner 免费。
 
@@ -84,12 +84,16 @@ jobs:
             -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/xcode-simulator.log
 
-      - name: 真机包（Release）
+      # 先用 Debug：Release 链接（整程序优化）在 7 GB 的 runner 上 Java heap space（`linkReleaseFrameworkIosArm64`），
+      # 而 Debug 链接模拟器包已经跑通。Debug 包运行慢一些，装进 iDroid 试用够了；Release 等精简依赖或换大 runner 再开。
+      # 先停掉上一步留下的 Gradle 守护进程，让这次链接从干净的堆开始
+      - name: 真机包（Debug）
         run: |
           set -o pipefail
           mkdir -p build
+          ./gradlew --stop
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
-            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/xcode-device.log
 
@@ -104,7 +108,7 @@ jobs:
           test -d "$sim/compose-resources"
           ditto -c -k --keepParent "$sim" build/out/dzhz-ios-simulator.zip
 
-          app=$(ls -d build/xcode/Build/Products/Release-iphoneos/*.app)
+          app=$(ls -d build/xcode/Build/Products/Debug-iphoneos/*.app)
           test -d "$app/compose-resources"
           # Info.plist 里手写的键要原样进包（ATS 放行局域网、Compose 要求的高刷新率开关、显示名）
           plutil -extract NSAppTransportSecurity.NSAllowsLocalNetworking raw "$app/Info.plist"
