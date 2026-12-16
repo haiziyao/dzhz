@@ -43,14 +43,12 @@ jobs:
           java-version: "21"
           distribution: "temurin"
 
+      # 与 PR Gate 一致：PR 上只读缓存（默认只有 main 写）。仓库 Actions 缓存常年贴着 10 GB 上限，
+      # macOS 的 Gradle 目录和 Kotlin/Native 工具链（~/.konan）再各存一两 GB 会把安卓那几份挤掉，所以这里都不写；
+      # 工具链每次现下，只多花一两分钟，大头是编译与链接本身
       - uses: gradle/actions/setup-gradle@v4
-
-      # Kotlin/Native 工具链与依赖缓存（~/.konan），按 Kotlin 版本分
-      - uses: actions/cache@v4
         with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
-          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+          gradle-home-cache-excludes: caches/*/transforms
 
       # macos-latest 只有 7 GB 内存：Kotlin/Native 链接在 Gradle 守护进程里跑，堆之外还吃 LLVM 的原生内存，
       # 所以限制并行编译数、给元空间封顶。写在用户级配置里，Xcode 预构建脚本里调的 gradlew 也用同一份、复用同一个守护进程
