@@ -1,15 +1,17 @@
 {
-  "updatedAt": "2026-12-18T11:26:17+08:00",
+  "updatedAt": "2026-12-18T03:26:17.000Z",
   "bulletins": [
     {
       "id": "2026-12-14-d968",
       "level": "critical",
       "title": "见见新朋友，“岱宗小程序”？",
       "body": "~~真不要因为标题党而打我口牙（）~~\n\nv6.5.0 刚刚（2026/12/14）上线，我们的插件生态也基本完善了，在此想邀请大家试一试新的插件功能！以后任何**非通用但常用**的功能，例如“番茄钟”，“计算器”，“小组约时间”这样的都会以插件形式由大家共同维护。\n\n插件就是为盒子附加的功能，可以添加额外的**界面**，**用法**，以及供 agent 调用的**小岱工具**。\n\n插件功能可以直接在「我的」->「插件」找到，`web` 插件指有限功能的内置网页；`dex` 插件会执行外部代码，功能更加丰富，请在可靠来源进行下载并自行确认；`UI` 插件会修改网页的布局模式，优化视觉效果。\n\n## 对于用户\n就像刚才所说的步骤，直接下载即可，我们的插件是开箱即用的。**但请务必确认插件来源可靠，岱宗盒子开发组对未经验证的插件造成的后果概不负责。**\n\n如果对插件有意见或建议，麻烦尽量**不要**发布到 app 本体的匿名反馈（因为你用的插件可能不是我们人员开发，我们也只能转发你的反馈），我们推荐使用 app 内**社区功能**（或直接去 [GitHub Discussion](https://github.com/xjtu-dzhz/dzhz/discussions)），在 `Plugin Release` 板块找到对应的插件在下面留言即可，这会直接反馈到插件作者本人。\n\n另外，如果想要新的插件，也可以在社区的 `Plugin Request` 下发帖请求，等待贡献者适配。\n\n***麻烦仔细阅读 `插件公告` 下的[置顶帖](https://github.com/xjtu-dzhz/dzhz/discussions/618)，了解相关内容与规范再发布！不规范的发帖可能被直接关闭。***\n\n## 对于开发者\n想让自己所想的功能接入岱宗盒子？欢迎阅读 `插件公告` 下的[置顶帖](https://github.com/xjtu-dzhz/dzhz/discussions/618)以及岱宗盒子的 [wiki](https://github.com/xjtu-dzhz/dzhz/wiki)，以供开发插件参考。欢迎各位开发者大展拳脚，让想法成真，everything is a plugin，我们来者不拒！\n\n岱宗盒子开发组\nHz6826",
-      "minVersion": "6.5.0",
       "mustAck": false,
       "block": false,
-      "discussionUrl": "https://github.com/xjtu-dzhz/dzhz/discussions/968"
+      "active": true,
+      "minVersion": "6.5.0",
+      "discussionUrl": "https://github.com/xjtu-dzhz/dzhz/discussions/968",
+      "publishedAt": "2026-12-18T03:26:17.000Z"
     },
     {
       "id": "2026-11-27-d576",
@@ -18,19 +20,23 @@
       "body": "热烈祝贺GitHub org: [xjtu-dzhz](https://github.com/xjtu-dzhz)正式成立！首先十分感谢大家的支持，以及各开源项目提供的参考，正是因为你们岱宗盒子才能做的越来越好。正因为项目规模的扩大，我们也随之做出如下调整：\n\n1. 为更多人的加入贡献准备，仓库已经由**个人账户（yeliqin666/xjtu-toolbox-android）**迁移到了**组织账户（xjtu-dzhz/dzhz）**；\n2. 我们注册了独属于我们的域名[dzhz.top](https://dzhz.top/) ，主页目前还在完善中，欢迎大家关注；\n3. 即将上新插件系统，分为**原生dex**和**浏览器web**两种，欢迎任何想接入自己系统、提供一站式服务，或者仅仅是想提供轻便的小功能的开发者们，关注两个模板仓库[DEX](https://github.com/xjtu-dzhz/dzhz-plugin-template)和[WEB](https://github.com/xjtu-dzhz/dzhz-plugin-web-template)，并向对应仓库发送issue以咨询详情；\n4. 由于盒子接到的反馈越来越多，欢迎各位同学加入我们的 @xjtu-dzhz/dzhz-dev 以及 @xjtu-dzhz/dzhz-mod 两个小组：\n   - **dzhz-dev**：岱宗盒子的开发团队，只需要基础的计算机知识，以及对agentic coding的基本了解就可以来接issue帮忙！（当然我们也热烈欢迎Kotlin领域的大佬加入！）\n   - **dzhz-mod**：岱宗盒子的斑竹们，不需要计算机知识，只要有一颗热心，肯于学习新的事物（肯定不难的！）就能来帮忙；平常工作包括辅助巡查社区，回复反馈，以及整理意见并用命令创建规范issue表单\n\n   来这里帮忙完全自愿、自由，无论你是攻坚动画优化，还是巡查小游戏排行榜，我们都热烈欢迎！如果有意愿的话，欢迎**在GitHub discussion上【招贤纳士】帖子下进行申请，或是发送邮件到hz_2007@qq.com**，我们会尽快审核并邀请通过的成员\n\n> Per aspera ad astra.\n> 历经风雨，终见繁星\n\n愿盒子不止于百颗星辰\n更愿它历久弥新，行稳致远\n前路有光，星河长明\n期待下一次仰望时\n已有更多繁星相伴！！！\n\n岱宗盒子协作者\nHz6826",
       "mustAck": true,
       "block": false,
-      "discussionUrl": "https://github.com/xjtu-dzhz/dzhz/discussions/576"
+      "active": true,
+      "discussionUrl": "https://github.com/xjtu-dzhz/dzhz/discussions/576",
+      "publishedAt": "2026-12-18T03:26:17.000Z"
     },
     {
       "id": "2026-11-25-d524",
       "level": "update",
       "title": "旧盒子该退休啦，6.2.1 等你拆封📦",
       "body": "本版本涉及性能优化、更新与反馈机制改进，另新增活动报名、学期总结、小岱知识库...修复一箩筐bug，强烈建议更新！\n\n**5.2以下版本，特别是4.x与5.0.x版本用户务必更新**，涉及多处闪退修复及成绩单、评教、考勤系统接口改动！\n\n**6.0.x版本用户**可能由于阿里OSS缓存问题**暂无法收到本条公告**，可手动在设置**切换更新源为Gitee/Github再检查更新**！\n\n👇再不行就进仓库手动下载吧！",
+      "mustAck": false,
+      "block": true,
+      "active": true,
       "url": "https://github.com/yeliqin666/xjtu-toolbox-android/releases",
       "maxVersion": "6.0.2",
       "forceBelow": "5.2.1",
-      "mustAck": false,
-      "block": true,
-      "discussionUrl": "https://github.com/xjtu-dzhz/dzhz/discussions/524"
+      "discussionUrl": "https://github.com/xjtu-dzhz/dzhz/discussions/524",
+      "publishedAt": "2026-12-18T03:26:17.000Z"
     }
   ]
 }
