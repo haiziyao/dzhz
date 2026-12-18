@@ -1,16 +1,6 @@
 {
-  "updatedAt": "2026-12-18T14:36:31.281Z",
+  "updatedAt": "2026-12-18T14:43:12.598Z",
   "bulletins": [
-    {
-      "id": "2026-12-18-0622",
-      "level": "info",
-      "title": "测试公告",
-      "body": "测试公告",
-      "mustAck": false,
-      "block": false,
-      "active": true,
-      "publishedAt": "2026-12-18T14:36:31.281Z"
-    },
     {
       "id": "2026-12-14-d968",
       "level": "critical",
