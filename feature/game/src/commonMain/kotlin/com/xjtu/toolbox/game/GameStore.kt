@@ -104,6 +104,20 @@ object GameStore {
         version++
     }
 
+    internal fun clearBestScores(record: LocalGameRecord): Map<String, Int> {
+        require(record.isScore)
+        val scores = record.keys.associate { key ->
+            val game = key.removePrefix("best_")
+            game to bestScore(game)
+        }.filterValues { it > 0 }
+        clearRecord(record)
+        return scores
+    }
+
+    internal fun restoreBestScores(scores: Map<String, Int>) {
+        scores.forEach { (game, score) -> submitScore(game, score) }
+    }
+
 
     fun getString(key: String): String? = store().getString(key)
 

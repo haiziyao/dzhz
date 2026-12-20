@@ -51,7 +51,9 @@ import com.xjtu.toolbox.game.GameIds
 import com.xjtu.toolbox.game.GameSound
 import com.xjtu.toolbox.game.GameStore
 import com.xjtu.toolbox.game.LocalGameRecord
-import com.xjtu.toolbox.game.ui.ClearGameRecordButton
+import com.xjtu.toolbox.game.ui.ClearBestScoreButton
+import com.xjtu.toolbox.game.ui.rememberBestScoreReset
+import com.xjtu.toolbox.ui.components.AppSnackbarHost
 import com.xjtu.toolbox.game.Sfx
 import com.xjtu.toolbox.game.board.Leaderboard
 import com.xjtu.toolbox.game.board.LeaderboardAskDialog
@@ -289,6 +291,7 @@ fun HopScreen(
         boardAsk = Leaderboard.report(GameIds.HOP, game.score)
     }
 
+    val bestScoreReset = rememberBestScoreReset()
     Box(Modifier.fillMaxSize()) {
         Canvas(
             Modifier
@@ -381,23 +384,21 @@ fun HopScreen(
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(shownScore.toString(), fontSize = 46.sp, fontWeight = FontWeight.Black, color = ink, lineHeight = 48.sp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("最高 ${if (inProgress) maxOf(best, score) else best}", fontSize = 13.sp, color = ink.copy(alpha = 0.55f))
-                    ClearGameRecordButton(LocalGameRecord.HOP, enabled = !inProgress) { best = 0 }
-                }
+                Text("最高 ${if (inProgress) maxOf(best, score) else best}", fontSize = 13.sp, color = ink.copy(alpha = 0.55f))
                 if (streak >= 2) {
                     Text("完美 ×$streak", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color(0xFFF2A413))
                 }
             }
         }
 
-        // 右上：重开、排行榜、音效开关、换角色
+        // 右上：重开、排行榜、音效开关、换角色、清除最高分
         Row(
             Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(end = 16.dp, top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 Icons.Filled.Refresh,
@@ -459,6 +460,9 @@ fun HopScreen(
                     }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             )
+            ClearBestScoreButton(LocalGameRecord.HOP, bestScoreReset, enabled = !inProgress) {
+                best = GameStore.bestScore(GameIds.HOP)
+            }
         }
 
         // 换地标时，顶上浮出它的名字，两秒多后淡掉
@@ -525,6 +529,7 @@ fun HopScreen(
                 accent = ACCENT, panel = panel, ink = ink,
             )
         }
+        AppSnackbarHost(bestScoreReset.snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 
     LeaderboardAskDialog(boardAsk) { boardAsk = null }

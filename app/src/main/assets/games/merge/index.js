@@ -324,6 +324,8 @@
     resetError: document.getElementById('game-reset-error'),
     resetCancel: document.getElementById('game-reset-cancel'),
     resetConfirm: document.getElementById('game-reset-confirm'),
+    resetUndo: document.getElementById('game-reset-undo'),
+    undoClear: document.getElementById('game-undo-clear'),
     nextCanvas: document.getElementById('game-next-fruit'),
     end: document.getElementById('game-end-container'),
     endScore: document.getElementById('game-end-score-value'),
@@ -442,9 +444,10 @@
 
     start() {
       Game.state = GameStates.READY;
+      Game.hasDropped = false;
       Game.startHighscore = Game.highscore;
       Game.setScore(0);
-      els.clearBest.hidden = Game.highscore === 0;
+      els.clearBest.disabled = Game.highscore === 0 || previousBest > 0;
       Game.aboveLineSince = null;
       Game.maxReached = 0;
       Game.angels = 0;
@@ -460,7 +463,8 @@
     drop(x) {
       if (Game.state !== GameStates.READY) return;
       Game.state = GameStates.DROP;
-      els.clearBest.hidden = true;
+      Game.hasDropped = true;
+      els.clearBest.disabled = true;
       const dropX = clampX(x, Game.currentLevel);
       const body = Game.makeBody(dropX, PREVIEW_HEIGHT, Game.currentLevel, {});
       Composite.add(engine.world, body);
@@ -754,7 +758,7 @@
     stopRender();
   };
   window.resumeGame = function () {
-    if (!Game.textures.length) return; // 还没加载完，加载完会自己开
+    if (!Game.textures.length || els.resetDialog.open) return;
     startRender();
     if (Game.state !== GameStates.LOSE) Runner.run(runner, engine);
   };
@@ -765,6 +769,16 @@
     startRender();
   };
 
+  let previousBest = 0;
+  let undoTimer;
+
+  function closeUndo() {
+    clearTimeout(undoTimer);
+    previousBest = 0;
+    els.resetUndo.hidden = true;
+    els.clearBest.disabled = Game.highscore === 0 || Game.hasDropped;
+  }
+
   els.clearBest.addEventListener('click', () => {
     els.resetError.hidden = true;
     window.pauseGame();
@@ -774,10 +788,11 @@
   els.resetDialog.addEventListener('cancel', event => {
     if (els.resetConfirm.disabled) event.preventDefault();
   });
-  els.resetDialog.addEventListener('close', () => window.resumeGame());
+  els.resetDialog.addEventListener('close', window.resumeGame);
   els.resetConfirm.addEventListener('click', async () => {
     els.resetConfirm.disabled = els.resetCancel.disabled = true;
     els.resetError.hidden = true;
+    const scoreToClear = Game.highscore;
     try {
       const bridge = window.AndroidGameBridge;
       localStorage.removeItem(STORAGE_KEY);
@@ -789,13 +804,24 @@
       }
       Game.highscore = Game.startHighscore = 0;
       els.highscore.innerText = '0';
-      els.clearBest.hidden = true;
+      els.clearBest.disabled = true;
+      previousBest = scoreToClear;
+      els.resetUndo.hidden = false;
+      undoTimer = setTimeout(closeUndo, 8000);
       els.resetDialog.close();
     } catch (e) {
       els.resetError.hidden = false;
     } finally {
       els.resetConfirm.disabled = els.resetCancel.disabled = false;
     }
+  });
+  els.undoClear.addEventListener('click', () => {
+    if (previousBest === 0) return;
+    Game.highscore = Math.max(Game.highscore, previousBest);
+    Game.startHighscore = Math.max(Game.startHighscore, previousBest);
+    els.highscore.innerText = String(Game.highscore);
+    Game.saveHighscore();
+    closeUndo();
   });
 
   // ------------------------------------------------------------------
