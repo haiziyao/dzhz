@@ -75,7 +75,8 @@ class GameRecordResetTest {
         GameStore.submitScore(ultra, 255)
         GameStore.submitScore(GameIds.BLOCKS, 80)
 
-        val previous = GameStore.clearBestScores(LocalGameRecord.BLOCKS)
+        val previous = GameStore.bestScoreSnapshot(LocalGameRecord.BLOCKS)
+        GameStore.clearRecord(LocalGameRecord.BLOCKS)
         assertFalse(GameStore.hasRecord(LocalGameRecord.BLOCKS))
 
         GameStore.submitScore(ultra, 300)
@@ -85,5 +86,18 @@ class GameRecordResetTest {
         assertEquals(300, GameStore.bestScore(ultra))
         assertEquals(80, GameStore.bestScore(GameIds.BLOCKS))
         assertEquals(0, GameStore.bestScore(blocksRecordId(BlocksMode.RISE)))
+    }
+
+    @Test
+    fun undoRestoresUltraAfterClearingItsOnlyScore() = withRecords {
+        val ultra = blocksRecordId(BlocksMode.ULTRA)
+        GameStore.submitScore(ultra, 255)
+
+        val previous = GameStore.bestScoreSnapshot(LocalGameRecord.BLOCKS)
+        GameStore.clearRecord(LocalGameRecord.BLOCKS)
+        assertEquals(0, GameStore.bestScore(ultra))
+
+        GameStore.restoreBestScores(previous)
+        assertEquals(255, GameStore.bestScore(ultra))
     }
 }

@@ -32,16 +32,21 @@ internal class BestScoreReset(private val scope: CoroutineScope) {
 
     fun clear(record: LocalGameRecord, onScoreChanged: () -> Unit) {
         if (undoAvailable) return
-        val previous = GameStore.clearBestScores(record)
+        val previous = GameStore.bestScoreSnapshot(record)
         if (previous.isEmpty()) return
         undoAvailable = true
+        val cleared = runCatching { GameStore.clearRecord(record) }.isSuccess
         onScoreChanged()
         scope.launch {
             try {
-                val result = snackbar.showReplacing("最高分已清除", "撤销", SnackbarDuration.Long)
-                if (result == SnackbarResult.ActionPerformed) {
-                    GameStore.restoreBestScores(previous)
+                var message = if (cleared) "最高分已清除" else "最高分清除未完成"
+                var action = "撤销"
+                while (snackbar.showReplacing(message, action, SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                    val restored = runCatching { GameStore.restoreBestScores(previous) }.isSuccess
                     onScoreChanged()
+                    if (restored) break
+                    message = "最高分恢复未完成"
+                    action = "重试"
                 }
             } finally {
                 undoAvailable = false
