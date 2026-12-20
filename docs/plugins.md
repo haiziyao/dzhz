@@ -336,6 +336,16 @@ DEX 插件可以在签名清单的 `dex` 段加可选的 `readerAssistant`，在
 
 ---
 
+### Charon 动态入口（Android，实验性）
+
+[OpenLife 示例清单](examples/charon/plugin.manifest.json) 可替换[网页插件模板](https://github.com/xjtu-dzhz/dzhz-plugin-web-template)中的同名文件，运行 `python3 package.py` 后在包含此改动的宿主中从文件安装。示例的版本号仅用于本分支测试，正式分发前应将 `minAppVersionCode` 设为首次支持此功能的宿主版本。
+
+仅当 `web.charon` 为 `true` 时，每次打开都会请求第三方目录 `https://atlas.xjtu-launcher.cn/api/v1/nodes?group=prod`。目录能看到请求来源 IP，查询不携带校园凭据、Cookie 或服务名。仅使用受信任的目录及服务，目录决定实际访问的校内节点。页面经学校 WebVPN 打开，仍受上文所述网关白名单限制。
+
+- `startUrl` 必须是 `https://<服务名>.hub.xjtu.cn/`，服务名为单个小写 DNS 标签。要求 `vpn: "required"`，不可配置统一认证站点。
+- 取首个匹配的健康校内 HTTP(S) 节点。目录不可用或找不到节点时停止打开。节点换址后退出再进入即可重新查询。
+- 只解析起始地址，页面内其他私有域名、依赖原域名的绝对链接和跨站请求不会自动转发。
+
 ## 网页界面扩展（web-ui）
 
 此类型与仅打开网址的 `web` 插件分开，不改变现有 web 插件的行为，也不改变 DEX API v2。

@@ -93,6 +93,13 @@ private suspend fun resolveWebState(
     if (demo && (manifest.webVpn == "required" || WebVpnUtil.isWebVpnUrl(startUrl))) {
         return WebState.Error("这个插件需要先登录校园账号才能使用 WebVPN。")
     }
+    val target = if (manifest.webCharon) {
+        if (demo || manifest.webVpn != "required" || manifest.webCasSites.isNotEmpty()) {
+            return WebState.Error("Charon 插件需要独立的 WebVPN 入口")
+        }
+        withContext(Dispatchers.IO) { CharonDirectory.resolve(startUrl) }
+            ?: return WebState.Error("暂时找不到可用的校园节点，请稍后重新打开")
+    } else startUrl
     val cookies = if (demo) SiteCookies() else prepareCasSites(manager, record, loginState)
     if (demo || !record.webVpnEnabled()) {
         return WebState.Ready(
@@ -111,7 +118,11 @@ private suspend fun resolveWebState(
     // （网关本身就是边界，能访问什么由学校决定）
     return if (client != null) {
         WebState.Ready(
-            url = WebVpnUtil.getVpnUrl(startUrl),
+            url = WebVpnUtil.getVpnUrl(target).also {
+                if (manifest.webCharon && !it.startsWith(WebVpnUtil.GATEWAY_ORIGIN + "/")) {
+                    return WebState.Error("无法生成 WebVPN 地址")
+                }
+            },
             origins = listOf(WebVpnUtil.GATEWAY_ORIGIN),
             allowSubdomains = true,
             cookies = cookies,

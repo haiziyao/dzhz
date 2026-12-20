@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 1,
+  "id": "cn.xjtu.hub.openlife.demo",
+  "name": "OpenLife 测试",
+  "summary": "通过第三方 Olympus 目录查找校内节点，用学校 WebVPN 打开 OpenLife。",
+  "version": "0.1.0",
+  "versionCode": 1,
+  "minAppVersionCode": 110,
+  "author": { "name": "haiziyao" },
+  "projectUrl": "https://github.com/haiziyao/xjtu-olympus",
+  "type": "web",
+  "web": {
+    "startUrl": "https://openlife.hub.xjtu.cn/",
+    "charon": true,
+    "vpn": "required"
+  }
+}

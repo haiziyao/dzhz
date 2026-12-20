@@ -113,6 +113,7 @@ internal data class PluginWebPart(
      * - `off`：必须直连，用户不能开。
      */
     val vpn: String = "off",
+    val charon: Boolean = false,
 )
 
 /** 本地签名脚本，只能扩展宿主明确开放的学校页面。 */
@@ -240,6 +241,7 @@ internal data class PluginManifest(
     val webAllowSubdomains: Boolean = false,
     /** web 插件的 WebVPN 策略原值（见 [PluginWebPart.vpn]）。 */
     val webVpn: String = "off",
+    val webCharon: Boolean = false,
     val webUiTarget: String = "",
     val webUiScript: PluginFileEntry? = null,
     /** 声明的统一认证站点（#631），dex 与 web 都可有。 */
@@ -314,6 +316,7 @@ internal fun PluginPackageManifest.toRuntimeManifest(): PluginManifest = when (t
             webOrigins = part.origins,
             webAllowSubdomains = part.allowSubdomains,
             webVpn = part.vpn,
+            webCharon = part.charon,
             casSites = casSites,
             webCasSites = part.casSites,
         )
@@ -483,6 +486,14 @@ internal fun validatePackageManifest(manifest: PluginPackageManifest) {
             require(part.startUrl.startsWith("https://")) { "web.startUrl 必须是 https 地址" }
             require(part.vpn in WEB_VPN_MODES) {
                 "web.vpn 只能是 ${WEB_VPN_MODES.joinToString(" / ")}，当前：${part.vpn}"
+            }
+            if (part.charon) {
+                require(part.vpn == "required" && manifest.casSites.isEmpty() && part.casSites.isEmpty()) {
+                    "Charon 插件必须使用 WebVPN 且不能关联统一认证站点"
+                }
+                require(CharonDirectory.service(part.startUrl) != null) {
+                    "Charon 入口必须是 https://<服务名>.hub.xjtu.cn/"
+                }
             }
             part.origins.forEach { origin ->
                 require(Regex("^https://[a-z0-9.-]+(:\\d+)?$").matches(origin)) {
